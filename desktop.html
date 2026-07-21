@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>企悦会邮箱虚假认证检测工具 v3.1</title>
+<!-- SheetJS: 国内 bootcdn 优先，国外 cdnjs 备用 -->
+<script src="https://cdn.bootcdn.net/ajax/libs/xlsx/0.20.2/xlsx.full.min.js"></script>
+<script>
+if(typeof XLSX==='undefined'){document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.20.2/xlsx.full.min.js"><\/script>');}
+</script>
+<script>
+if(typeof XLSX==='undefined'){document.write('<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"><\/script>');}
+</script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:#f0f2f5;color:#2c3e50;min-height:100vh}
+
+.header{background:linear-gradient(135deg,#0d2247,#1a3f7a,#2255a4);color:#fff;padding:16px 28px;box-shadow:0 2px 12px rgba(0,0,0,.18);position:sticky;top:0;z-index:100}
+.header-inner{max-width:1500px;margin:0 auto;display:flex;align-items:center;justify-content:space-between}
+.header h1{font-size:20px;font-weight:700}
+.header .sub{font-size:11px;opacity:.75;margin-top:2px}
+.header .ver{background:rgba(255,255,255,.15);padding:4px 12px;border-radius:14px;font-size:10px}
+
+.container{max-width:1500px;margin:0 auto;padding:20px 24px}
+
+/* 统计 */
+.stats-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:20px}
+.stat-card{background:#fff;border-radius:10px;padding:16px 18px;box-shadow:0 1px 4px rgba(0,0,0,.05);display:flex;align-items:center;gap:12px;border-left:4px solid #e0e0e0;transition:all .2s}
+.stat-card:hover{transform:translateY(-1px);box-shadow:0 3px 10px rgba(0,0,0,.08)}
+.stat-card.t{border-left-color:#1565C0}.stat-card.cr{border-left-color:#C62828}.stat-card.hi{border-left-color:#E65100}
+.stat-card.md{border-left-color:#F9A825}.stat-card.sf{border-left-color:#2E7D32}
+.sdot{width:38px;height:38px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;flex-shrink:0}
+.sdot.t{background:#E3F2FD;color:#1565C0}.sdot.cr{background:#FFEBEE;color:#C62828}.sdot.hi{background:#FFF3E0;color:#E65100}
+.sdot.md{background:#FFFDE7;color:#F9A825}.sdot.sf{background:#E8F5E9;color:#2E7D32}
+.snum{font-size:28px;font-weight:700;line-height:1.1}.slab{font-size:11px;color:#888;margin-top:1px}
+
+/* 面板 */
+.panel{background:#fff;border-radius:10px;padding:20px 24px;margin-bottom:16px;box-shadow:0 1px 4px rgba(0,0,0,.05)}
+.ptitle{font-size:14px;font-weight:700;color:#0d2247;margin-bottom:14px;display:flex;align-items:center;gap:7px}
+.ptitle::before{content:'';width:4px;height:16px;background:#2255a4;border-radius:2px;flex-shrink:0}
+
+/* Tab */
+.tabs{display:flex;gap:0;margin-bottom:16px;border-bottom:2px solid #e8ecf0}
+.tab{padding:9px 20px;cursor:pointer;border:none;background:none;font-size:13px;font-weight:600;color:#999;border-bottom:2px solid transparent;margin-bottom:-2px;transition:all .2s}
+.tab.on{color:#0d2247;border-bottom-color:#2255a4}.tab:hover{color:#2255a4}
+
+/* 表单 */
+.frow{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.fgrp{display:flex;flex-direction:column;gap:4px}
+.fgrp label{font-size:11px;color:#666;font-weight:600}
+.fgrp input{padding:10px 14px;border:2px solid #e0e4e8;border-radius:8px;font-size:14px;transition:all .2s;min-width:180px;background:#fafbfc}
+.fgrp input:focus{border-color:#2255a4;background:#fff;outline:none;box-shadow:0 0 0 3px rgba(34,85,164,.06)}
+.fgrp input.wide{min-width:300px}
+.at{font-size:20px;color:#bbb;font-weight:700;padding-bottom:11px}
+.btn{padding:10px 22px;border:none;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;transition:all .2s;letter-spacing:.2px}
+.btn-go{background:#2255a4;color:#fff}.btn-go:hover{background:#193C78;transform:translateY(-1px)}
+.btn-go:disabled{background:#b0bec5;cursor:wait;transform:none}
+.btn-out{background:#fff;color:#2255a4;border:2px solid #2255a4}.btn-out:hover{background:#f5f8ff}
+.btn-sm{padding:6px 14px;font-size:11px}
+.btn-red{background:#C62828;color:#fff}.btn-red:hover{background:#8e1c1c}
+
+/* 上传 */
+.dropz{border:2px dashed #c8d0d8;border-radius:10px;padding:32px;text-align:center;cursor:pointer;transition:all .2s;background:#fafbfd}
+.dropz:hover,.dropz.drag{border-color:#2255a4;background:#f5f8ff}
+.dropz .dz-icon{font-size:40px;margin-bottom:6px}
+.dropz .dz-title{font-size:14px;font-weight:600;color:#444}
+.dropz .dz-hint{font-size:12px;color:#999;margin-top:4px}
+.dropz input{display:none}
+.dropz .dz-info{font-size:11px;color:#bbb;margin-top:8px}
+
+/* 进度 */
+.pwrap{display:none;margin-top:12px}
+.pbar{height:6px;background:#e8ecf0;border-radius:4px;overflow:hidden}
+.pfill{height:100%;background:linear-gradient(90deg,#2255a4,#5b9bd5);border-radius:4px;transition:width .4s;width:0%}
+.ptext{font-size:11px;color:#888;margin-top:4px;display:flex;justify-content:space-between}
+
+/* 结果表格 */
+.rwrap{display:none}
+.rbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px}
+.rbar h3{font-size:14px;color:#0d2247}
+.tbar{display:flex;gap:8px;flex-wrap:wrap}
+.tbar input{padding:7px 12px;border:2px solid #e0e4e8;border-radius:6px;font-size:12px;min-width:200px}
+.tbar select{padding:7px 12px;border:2px solid #e0e4e8;border-radius:6px;font-size:12px}
+.tbar .tcnt{font-size:11px;color:#999;align-self:center;margin-left:4px}
+
+.touter{border-radius:10px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.04)}
+.tscroll{overflow-x:auto;max-height:60vh;overflow-y:auto}
+table{width:100%;border-collapse:collapse;font-size:11.5px;min-width:1450px}
+thead th{background:#f0f3f8;padding:9px 8px;text-align:left;font-weight:700;font-size:10.5px;color:#555;border-bottom:2px solid #d0d4d8;position:sticky;top:0;z-index:2;white-space:nowrap}
+tbody td{padding:7px 8px;border-bottom:1px solid #f0f2f5;white-space:nowrap}
+tbody tr:hover{background:#f8fafd}
+tr.row-cr{background:#fff5f5}tr.row-cr:hover{background:#ffebeb}
+tr.row-hi{background:#fffaf5}tr.row-hi:hover{background:#fff3e8}
+
+.badge{display:inline-block;padding:3px 9px;border-radius:12px;font-size:10px;font-weight:700}
+.badge-cr{background:#FFCDD2;color:#B71C1C}.badge-hi{background:#FFE0B2;color:#E65100}
+.badge-md{background:#FFF9C4;color:#F57F17}.badge-sf{background:#C8E6C9;color:#2E7D32}.badge-er{background:#E0E0E0;color:#666}
+
+.ellip{max-width:150px;overflow:hidden;text-overflow:ellipsis;display:block;cursor:default}
+.ellip:hover{overflow:visible;white-space:normal;position:relative;z-index:10;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.1);padding:5px;border-radius:4px;max-width:380px}
+.ellip2{max-width:200px;overflow:hidden;text-overflow:ellipsis;display:block;font-weight:600;cursor:default}
+.ellip2:hover{overflow:visible;white-space:normal;z-index:10;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.1);padding:5px;border-radius:4px;max-width:480px}
+
+.tag{display:inline-block;padding:2px 7px;border-radius:4px;font-size:9px;font-weight:600;margin:1px}
+.tag-red{background:#ffebee;color:#c62828}.tag-orange{background:#fff3e0;color:#e65100}
+.tag-blue{background:#e3f2fd;color:#1565c0}.tag-green{background:#e8f5e9;color:#2e7d32}
+
+/* 单条卡片 */
+.rcard{display:none;background:#fff;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.05);overflow:hidden}
+.rcard .chd{padding:14px 22px;display:flex;justify-content:space-between;align-items:center;color:#fff}
+.rcard .chd.crit{background:linear-gradient(135deg,#C62828,#d32f2f)}
+.rcard .chd.hir{background:linear-gradient(135deg,#E65100,#ef6c00)}
+.rcard .chd.med{background:linear-gradient(135deg,#F9A825,#fbc02d)}
+.rcard .chd.saf{background:linear-gradient(135deg,#2E7D32,#43a047)}
+.rcard .cbd{padding:18px 22px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.rcard .iblk{background:#f8fafd;border-radius:8px;padding:12px 14px}
+.rcard .iblk h5{font-size:10px;color:#aaa;text-transform:uppercase;margin-bottom:4px}
+.rcard .iblk .v{font-size:13px;font-weight:600;color:#333;word-break:break-all}
+.rcard .reasons{grid-column:1/-1;background:#fffbf5;border:1px solid #ffe0b2;border-radius:8px;padding:12px 16px}
+.rcard .reasons h5{font-size:11px;color:#E65100;margin-bottom:6px}
+.rcard .reasons li{font-size:12px;color:#666;margin:4px 0;padding-left:6px;list-style:inside}
+.rcard .vline{border-left:4px solid #C62828;padding:8px 12px;margin-top:8px;font-weight:700;font-size:13px;background:#fff;border-radius:0 6px 6px 0}
+
+/* Toast */
+.toast{position:fixed;top:18px;right:18px;padding:13px 22px;border-radius:8px;color:#fff;font-size:13px;font-weight:600;z-index:9999;display:none;animation:slide .35s;box-shadow:0 4px 16px rgba(0,0,0,.2)}
+.toast.ok{background:#2E7D32}.toast.err{background:#C62828}.toast.info{background:#1565C0}
+@keyframes slide{from{transform:translateX(100px);opacity:0}to{transform:translateX(0);opacity:1}}
+
+.dinfo{background:#f0f7ff;border:1px solid #bbdefb;border-radius:8px;padding:12px 16px;margin-top:10px;font-size:12px;color:#1565C0;display:none}
+.dinfo b{color:#0d47a1}
+
+@media(max-width:900px){.stats-grid{grid-template-columns:repeat(2,1fr)}.frow{flex-direction:column}.fgrp input{min-width:100%}}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-inner">
+    <div><h1>企悦会邮箱虚假认证检测工具</h1>
+    <div class="sub">DNS MX/A 查询 · 黑名单匹配 · TypoSquatting 仿冒检测 · WHOIS 模式识别 · 企业域名库比对</div></div>
+    <div class="ver">v3.1 · 纯浏览器运行</div>
+  </div>
+</div>
+
+<div class="container">
+
+<!-- 统计 -->
+<div class="stats-grid">
+  <div class="stat-card t"><div class="sdot t" id="dT">0</div><div><div class="snum" id="nT">0</div><div class="slab">检测总数</div></div></div>
+  <div class="stat-card cr"><div class="sdot cr" id="dC">0</div><div><div class="snum" id="nC">0</div><div class="slab">极高风险</div></div></div>
+  <div class="stat-card hi"><div class="sdot hi" id="dH">0</div><div><div class="snum" id="nH">0</div><div class="slab">高风险</div></div></div>
+  <div class="stat-card md"><div class="sdot md" id="dM">0</div><div><div class="snum" id="nM">0</div><div class="slab">中风险</div></div></div>
+  <div class="stat-card sf"><div class="sdot sf" id="dS">0</div><div><div class="snum" id="nS">0</div><div class="slab">低风险 / 正常</div></div></div>
+</div>
+
+<!-- 输入 -->
+<div class="panel">
+  <div class="ptitle">检测输入</div>
+  <div class="tabs">
+    <button class="tab on" onclick="swTab('single')">🔍 单条检测</button>
+    <button class="tab" onclick="swTab('batch')">📁 批量导入表格检测</button>
+  </div>
+
+  <!-- 单条 -->
+  <div id="tabSingle">
+    <div class="frow">
+      <div class="fgrp"><label>邮箱前缀 @ 前面部分</label><input type="text" id="inP" class="wide" placeholder="例如: zhaonannan  (或直接输入完整邮箱自动解析)"></div>
+      <span class="at">@</span>
+      <div class="fgrp"><label>邮箱后缀 / 域名</label><input type="text" id="inS" class="wide" placeholder="例如: lesdo.cn  (不含@)"></div>
+      <button class="btn btn-go" id="btnGo" onclick="doSingle()">开始检测</button>
+    </div>
+    <div style="margin-top:8px;font-size:11px;color:#aaa">提示：可直接在前缀框输入完整邮箱（如 zhaonannan@lesdo.cn），自动拆分；后缀框留空也可</div>
+  </div>
+
+  <!-- 批量 -->
+  <div id="tabBatch" style="display:none">
+    <div class="dropz" id="dropZ"
+         onclick="document.getElementById('fInp').click()"
+         ondragover="event.preventDefault();this.classList.add('drag')"
+         ondragleave="this.classList.remove('drag')"
+         ondrop="event.preventDefault();this.classList.remove('drag');handleDrop(event)">
+      <div class="dz-icon">📂</div>
+      <div class="dz-title">点击上传 或 将文件拖拽到此处</div>
+      <div class="dz-hint">支持 .xlsx / .xls / .csv 格式 | 自动识别 email 和 email_suffix 列</div>
+      <div class="dz-info">✅ 兼容「7月19日前全量申请认证明细.xlsx」等认证明细格式</div>
+      <input type="file" id="fInp" accept=".xlsx,.xls,.csv" onchange="handleFile(event)">
+    </div>
+    <div class="dinfo" id="dinfo"></div>
+    <div class="pwrap" id="pwrap">
+      <div class="pbar"><div class="pfill" id="pfill"></div></div>
+      <div class="ptext"><span id="plabel">等待开始...</span><span id="ppct">0%</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- 单条结果 -->
+<div class="rcard" id="rcard"></div>
+
+<!-- 批量结果 -->
+<div class="rwrap panel" id="rwrap">
+  <div class="rbar">
+    <h3 id="rtitle">检测结果</h3>
+    <div class="tbar">
+      <input type="text" id="fSearch" placeholder="🔍 搜索邮箱/域名/企业..." oninput="applyFilter()">
+      <select id="fRisk" onchange="applyFilter()">
+        <option value="">全部等级</option><option value="极高">极高</option><option value="高">高</option><option value="中">中</option><option value="低">低</option>
+      </select>
+      <span class="tcnt" id="fCnt"></span>
+      <button class="btn btn-out btn-sm" onclick="exportXlsx()">📥 导出Excel</button>
+      <button class="btn btn-red btn-sm" onclick="location.reload()">✕ 清空</button>
+    </div>
+  </div>
+  <div class="touter"><div class="tscroll">
+    <table><thead><tr>
+      <th>#</th><th>UID</th><th>企业名称</th><th>邮箱前缀</th><th>邮箱域名</th><th>完整邮箱</th>
+      <th>风险</th><th>评分</th><th>MX邮件服务</th><th>网站</th><th>WHOIS</th>
+      <th>TypoSquatting</th><th>企业匹配</th><th>详细发现</th><th>最终结论</th>
+    </tr></thead>
+    <tbody id="tbody"></tbody></table>
+  </div></div>
+</div>
+
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ============================================================
+// 数据 & 规则
+// ============================================================
+const BL={
+  'lesdo.cn':{v:'【确认虚假】空壳域名。LESDO产品2021年关停，域名2026年4月20日由个人(林谊帆)注册。安群Xmail托管，无网站。',mx:'安群Xmail(廉价托管)',co:'北京蓝城兄弟信息技术有限公司',of:'@blued.com / @blued.cn / @bluecity.com'},
+  'xiaohemediacal.com':{v:'【确认虚假-TypoSquatting】仿冒字节跳动正版xiaohemedical.com(medical→mediacal多字母a)。正版用飞书邮箱，仿冒用安群Xmail。',mx:'安群Xmail(廉价托管)',co:'字节跳动',of:'xiaohemedical.com(飞书)/@bytedance.com'},
+  'hailfwh.com':{v:'【确认虚假】操作日志标注为"异常邮箱"已下架。czp添加后自行下架。安群Xmail托管，无网站。',mx:'安群Xmail(廉价托管)',co:'武汉微思敦',of:'@wesdom.me / @wsdsocial.com'},
+  'wegotime.com':{v:'【高度疑似】完美世界(A股002624)官方域名为@pwrd.com。无公开关联信息。安群Xmail托管，无网站。',mx:'安群Xmail(廉价托管)',co:'完美世界',of:'@pwrd.com'},
+  'globalms.cn':{v:'【高度疑似】注册人曾昭铭(个人)，联系QQ邮箱。益普索为法国上市企业，不可能用个人域名。',mx:'安群Xmail(廉价托管)',co:'益普索(Ipsos)',of:'@ipsos.com'},
+  'c103.zefav.com':{v:'【高度疑似】三级子域名非企业标准格式。父域名Spaceship注册。安群Xmail托管，无网站。',mx:'安群Xmail(廉价托管)',co:'北京国信网联',of:'非三级子域名格式'},
+};
+const SUS_MX={anqun:'安群Xmail(所有虚假域名均用此平台)',mailgun:'Mailgun(邮件API-非企业邮箱)',sendgrid:'SendGrid(邮件API-非企业邮箱)'};
+const ENT_MX=[['feishu.cn','飞书企业邮箱'],['larksuite.com','飞书'],['qq.com','腾讯企业邮箱'],['exmail.qq.com','腾讯企业邮箱'],['ym.163.com','网易企业邮箱'],['qiye.163.com','网易企业邮箱'],['163.com','网易企业邮箱'],['outlook.com','Microsoft 365'],['protection.outlook.com','Microsoft 365'],['google.com','Google Workspace'],['googlemail.com','Google Workspace'],['aliyun.com','阿里企业邮箱'],['zoho.com','Zoho Mail']];
+const KN={bytedance:'字节跳动',meituan:'美团',tencent:'腾讯',alibaba_inc:'阿里巴巴',jd:'京东',baidu:'百度',xiaomi:'小米',xdf:'新东方',zuoyebang:'作业帮',kuaishou:'快手',huawei:'华为',mihoyo:'米哈游',tesla:'特斯拉',lianjia:'链家',ke:'贝壳',tal:'好未来',yili:'伊利',xiaohongshu:'小红书',lenovo:'联想',sf_express:'顺丰',kanzhun:'BOSS直聘',antgroup:'蚂蚁集团',bilibili:'哔哩哔哩',blued:'蓝城兄弟(官方)',blued_cn:'蓝城兄弟(官方)',bluecity:'蓝城兄弟(官方)',wesdom:'微思敦(官方)',wsdsocial:'微思敦(官方)',cfldcn:'华夏幸福',xiaohemedical:'字节跳动-小荷医疗(正版)',ipsos:'益普索(正版)',pwrd:'完美世界(正版)',hikvision:'海康威视',dreame:'追觅科技',trip:'携程',nio:'蔚来',lixiang:'理想汽车',honor:'荣耀',papegames:'叠纸科技',kanyun:'猿辅导',se:'施耐德电气',hellobike:'哈啰',gaodun:'高顿教育',dianzhong:'点众科技',want_want:'旺旺集团',ly:'同程',zhangmen:'掌门一对一',zhongan:'众安保险',unionpay:'中国银联',bluefocus:'蓝色光标',transsion:'传音控股',shopee:'虾皮',kunlun_inc:'昆仑万维',gientech:'中电金信',hirain:'经纬恒润',dcarlife:'懂车帝',hand_china:'汉得信息',venustech:'启明星辰',sunac:'融创',citicbank:'中信银行',spdb:'浦发银行',cmbc:'民生银行',shinewing:'信永中和',zhonglun:'中伦律所',pingan:'中国平安',chinatelecom:'中国电信',ibaiqiu:'百秋',cyou_inc:'畅游',yuanqisenlin:'元气森林',jiyunhudong:'字节跳动(激云)',bytedance:'字节跳动',corp_netease:'网易',h_partners:'华为(合作方)',bjrcb:'北京农商行',bankofbeijing:'北京银行',gaodun:'高顿教育'};
+
+// DNS缓存 (sessionStorage持久化)
+const DNS=new Map();
+try{const saved=sessionStorage.getItem('email_checker_dns');if(saved){for(const[k,v]of JSON.parse(saved)) DNS.set(k,v);}}catch(e){}
+function saveDNS(){try{const a=[];for(const[k,v]of DNS){if(a.length<2000)a.push([k,v]);}sessionStorage.setItem('email_checker_dns',JSON.stringify(a));}catch(e){}}
+
+// DNS-over-HTTPS (Cloudflare + Google双路)
+async function dnsQ(domain,type='MX'){
+  const k=`${domain}:${type}`;
+  if(DNS.has(k)) return DNS.get(k);
+  const urls=[
+    `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(domain)}&type=${type}`,
+    `https://dns.google/resolve?name=${encodeURIComponent(domain)}&type=${type}`,
+  ];
+  for(const url of urls){
+    try{
+      const r=await fetch(url,{headers:{'Accept':'application/dns-json'}});
+      if(!r.ok) continue;
+      const d=await r.json();
+      if(!d.Answer){DNS.set(k,[]);return[];}
+      let ans;
+      if(type==='MX') ans=d.Answer.map(a=>`${a.data.preference} ${a.data.exchange}`).sort();
+      else ans=d.Answer.map(a=>a.data);
+      DNS.set(k,ans);saveDNS();return ans;
+    }catch(e){continue;}
+  }
+  DNS.set(k,[]);return[];
+}
+
+async function checkMX(domain){
+  const r=await dnsQ(domain,'MX');
+  if(!r.length) return{svc:'无MX记录(无法收发邮件)',risk:'高危',det:'该域名未配置邮件服务器，极可能是空壳域名'};
+  const t=r.join(' ').toLowerCase();
+  for(const[sig,name]of ENT_MX){if(t.includes(sig)) return{svc:name,risk:'正常',det:'企业级邮件服务 ('+name+')，MX: '+r[0]};}
+  for(const[sig,desc]of Object.entries(SUS_MX)){if(t.includes(sig)) return{svc:desc,risk:'高危',det:'廉价/非企业邮件平台，与已确认虚假域名特征一致。MX: '+r[0]};}
+  if(/google|microsoft|outlook|qq\.com|163\.com|feishu|lark/.test(t)) return{svc:'企业级邮件服务',risk:'正常',det:'检测到企业级邮件基础设施'};
+  return{svc:'未知('+(r[0]||'').substring(0,35)+')',risk:'存疑',det:'非主流邮件平台，需人工核查'};
+}
+
+async function checkWeb(domain){
+  const a=await dnsQ(domain,'A');if(a.length) return{has:true,ip:a[0]};
+  const c=await dnsQ(domain,'CNAME');if(c.length) return{has:true,ip:c[0]};
+  const w=await dnsQ('www.'+domain,'A');if(w.length) return{has:true,ip:w[0]};
+  return{has:false,ip:''};
+}
+
+function levenshtein(a,b){
+  if(a.length<b.length) return levenshtein(b,a);if(b.length===0) return a.length;
+  let p=Array.from({length:b.length+1},(_,i)=>i);
+  for(let i=0;i<a.length;i++){let c=[i+1];for(let j=0;j<b.length;j++) c.push(Math.min(p[j+1]+1,c[j]+1,p[j]+(a[i]!==b[j]?1:0)));p=c;}
+  return p[b.length];
+}
+
+function checkTypo(domain){
+  const core=domain.split('.')[0],m=[];
+  for(const[k,v]of Object.entries(KN)){const kc=k.split('.')[0];if(kc===core) continue;
+    const d=levenshtein(core,kc),mx=Math.max(core.length,kc.length);if(mx===0)continue;
+    const s=(1-d/mx)*100;if(s>=75) m.push({domain:k,company:v,sim:Math.round(s)+'%',dist:d});}
+  return m.sort((a,b)=>parseFloat(b.sim)-parseFloat(a.sim)).slice(0,3);
+}
+
+function checkPrefix(p){
+  const i=[],x=(p||'').toLowerCase().trim();
+  if(/^\d{6,}$/.test(x)) i.push('纯数字(疑似自动生成)');
+  if(['test','testing','admin','root','demo','guest','user','temp'].includes(x)) i.push('通用词汇"'+x+'"');
+  if(/^[a-z]{1,3}\d{4,8}$/.test(x)&&x.length>=7) i.push('随机生成(短字母+长数字)');
+  if(x.length<=2) i.push('前缀过短');
+  return i;
+}
+
+// ============================================================
+// 综合检测
+// ============================================================
+async function analyze(prefix,suffix){
+  prefix=(prefix||'').trim();suffix=(suffix||'').trim().replace(/^@/,'');
+  const domain=suffix,full=prefix+'@'+domain;
+  const r={prefix,domain,suffix:'@'+domain,full_email:full,risk:'低',risk_score:0,mx_service:'',mx_detail:'',mx_risk:'',has_website:false,website_ip:'',whois_risk:'',whois_detail:'',typo_detail:'',prefix_issues:'',known_company:'',reasons:[],verdict:''};
+  if(!domain){r.risk='无效';r.verdict='邮箱后缀为空';return r;}
+
+  // 黑名单
+  for(const[fd,bl]of Object.entries(BL)){if(domain===fd||domain.endsWith('.'+fd)){r.risk='极高';r.risk_score=100;r.reasons.push('[黑名单] '+fd);r.verdict=bl.v;r.mx_service=bl.mx;r.has_website=false;r.known_company='冒充: '+bl.co+' | 官方: '+bl.of;return r;}}
+
+  // MX
+  const mx=await checkMX(domain);r.mx_service=mx.svc;r.mx_detail=mx.det;r.mx_risk=mx.risk;
+  if(mx.risk==='高危'){r.risk_score+=50;r.reasons.push('[MX高危] '+mx.svc);r.risk='高';}else if(mx.risk==='存疑') r.risk_score+=20;
+
+  // 网站
+  const w=await checkWeb(domain);r.has_website=w.has;r.website_ip=w.ip;
+  if(!w.has){r.risk_score+=20;r.reasons.push('[空壳] 无A/CNAME/www记录');}
+
+  // Typo
+  const ty=checkTypo(domain);
+  if(ty.length){r.typo_detail=ty.map(t=>'仿冒'+t.company+'的'+t.domain+'(相似度'+t.sim+')').join('; ');r.risk_score+=40;r.reasons.push('[TypoSquatting] '+r.typo_detail);if(['低','中'].includes(r.risk)) r.risk='高';}
+
+  // WHOIS推断
+  const wf=[];if(/\.(top|xyz|cc|kim|pro|online|club|site|me)$/.test(domain)) wf.push('非主流TLD');if(wf.length){r.whois_risk='存疑';r.whois_detail=wf.join(';');r.risk_score+=15;r.reasons.push('[WHOIS推断] '+wf.join(';'));}else{r.whois_risk='正常';r.whois_detail='域名特征无明显异常';}
+
+  // 前缀
+  const pf=checkPrefix(prefix);if(pf.length){r.prefix_issues=pf.join(';');r.risk_score+=10;r.reasons.push('[前缀] '+r.prefix_issues);}
+
+  // 企业库
+  if(KN[domain]) r.known_company=KN[domain];
+  if(r.risk_score>=30&&r.known_company) r.reasons.unshift('[注意] 域名在企业库中: '+r.known_company+'，但存在疑点:');
+
+  if(r.risk_score>=80) r.risk='极高';else if(r.risk_score>=50) r.risk='高';else if(r.risk_score>=25) r.risk='中';
+  if(!r.reasons.length) r.reasons.push('未发现明显异常');
+  if(r.risk==='极高') r.verdict='【极高风险-建议立即撤销】'+r.reasons.join('; ');
+  else if(r.risk==='高') r.verdict='【高风险-建议人工核查后撤销】'+r.reasons.join('; ');
+  else if(r.risk==='中') r.verdict='【中风险-建议进一步核实】'+r.reasons.join('; ');
+  else r.verdict='【正常】未发现明显造假特征';
+  return r;
+}
+
+// ============================================================
+// UI
+// ============================================================
+let ALL=[];
+function $(id){return document.getElementById(id);}
+function toast(msg,type='info'){const t=$('toast');t.textContent=msg;t.className='toast '+type;t.style.display='block';setTimeout(()=>t.style.display='none',3500);}
+function swTab(t){document.querySelectorAll('.tab').forEach((b,i)=>b.classList.toggle('on',(t==='single'&&i===0)||(t==='batch'&&i===1)));$('tabSingle').style.display=t==='single'?'':'none';$('tabBatch').style.display=t==='batch'?'':'none';}
+
+// ---- 单条 ----
+async function doSingle(){
+  const btn=$('btnGo');btn.disabled=true;btn.textContent='检测中...';
+  let p=$('inP').value.trim(),s=$('inS').value.trim();
+  if(p.includes('@')){const x=p.split('@');p=x[0];s=x[1]||s;$('inP').value=p;$('inS').value=s;}
+  if(!s){toast('请输入邮箱域名','err');btn.disabled=false;btn.textContent='开始检测';return;}
+  const r=await analyze(p,s);ALL=[r];showCard(r);upStats(ALL);
+  btn.disabled=false;btn.textContent='开始检测';
+  const e={极高:'🔴',高:'🟠',中:'🟡',低:'🟢'};toast(`${e[r.risk]} ${r.risk}风险`,r.risk==='极高'?'err':r.risk==='高'?'info':'ok');
+}
+
+function showCard(r){
+  const h={极高:'crit',高:'hir',中:'med',低:'saf'};
+  $('rcard').style.display='block';
+  $('rcard').innerHTML=`
+    <div class="chd ${h[r.risk]||'saf'}">
+      <div><div style="font-size:17px;font-weight:700">${r.full_email}</div><div style="font-size:12px;opacity:.85;margin-top:2px">${r.risk==='极高'?'⚠ 极高风险 - 建议立即撤销':r.risk==='高'?'⚠ 高风险 - 建议核查后撤销':r.risk==='中'?'中风险 - 建议进一步核实':'正常'}</div></div>
+      <div style="text-align:right"><div style="font-size:30px;font-weight:700">${r.risk_score}</div><div style="font-size:11px">风险评分 /100</div></div>
+    </div>
+    <div class="cbd">
+      <div class="iblk"><h5>邮箱前缀</h5><div class="v">${r.prefix||'(空)'}</div></div>
+      <div class="iblk"><h5>邮箱域名</h5><div class="v">${r.domain||'(空)'}</div></div>
+      <div class="iblk"><h5>MX邮件服务</h5><div class="v" style="color:${r.mx_risk==='高危'?'#C62828':r.mx_risk==='存疑'?'#F57F17':'#2E7D32'}">${r.mx_service||'...'}</div></div>
+      <div class="iblk"><h5>是否有网站</h5><div class="v">${r.has_website?'✅ 是 ('+r.website_ip+')':'❌ 否 (空壳域名)'}</div></div>
+      <div class="iblk"><h5>WHOIS推断</h5><div class="v">${r.whois_detail||'...'}</div></div>
+      <div class="iblk"><h5>TypoSquatting</h5><div class="v" style="color:${r.typo_detail?'#C62828':'#666'}">${r.typo_detail||'未发现仿冒'}</div></div>
+      <div class="iblk"><h5>企业域名匹配</h5><div class="v">${r.known_company||'不在已知企业库'}</div></div>
+      <div class="iblk"><h5>前缀异常</h5><div class="v">${r.prefix_issues||'无异常'}</div></div>
+      <div class="reasons"><h5>📋 详细发现 & 最终结论</h5><ul>${r.reasons.map(x=>`<li>${x}</li>`).join('')}</ul>
+        <div class="vline" style="border-left-color:${r.risk==='极高'?'#C62828':r.risk==='高'?'#E65100':'#2E7D32'}">${r.verdict}</div></div>
+    </div>`;
+  $('rcard').scrollIntoView({behavior:'smooth',block:'center'});
+}
+
+// ---- 批量 ----
+function handleDrop(e){const f=e.dataTransfer.files[0];if(f) procFile(f);}
+function handleFile(e){const f=e.target.files[0];if(f) procFile(f);}
+
+async function procFile(file){
+  const pw=$('pwrap'),di=$('dinfo');pw.style.display='block';di.style.display='none';
+  const pf=$('pfill'),pl=$('plabel'),pp=$('ppct');
+  pf.style.width='0%';pl.textContent='读取文件中...';pp.textContent='0%';
+
+  try{
+    if(typeof XLSX==='undefined'){toast('XLSX库加载失败，请检查网络后刷新页面重试','err');pw.style.display='none';return;}
+    const ext=file.name.split('.').pop().toLowerCase();
+    let recs=[];
+
+    if(ext==='csv'){
+      const t=await file.text(),lines=t.split('\n');
+      const hdr=lines[0].split(',').map(h=>h.trim().toLowerCase());
+      const eI=hdr.indexOf('email'),sI=hdr.indexOf('email_suffix'),uI=hdr.indexOf('uid'),cI=hdr.findIndex(h=>h.includes('公司')||h.includes('企业'));
+      for(let i=1;i<lines.length;i++){
+        const c=lines[i].split(','),p=(eI>=0?c[eI]:'')||'',s=(sI>=0?c[sI]:'')||'';
+        if(s&&s!=='None') recs.push({p:p.trim(),s:(s.trim().startsWith('@')?'':'@')+s.trim(),uid:(uI>=0?c[uI]:'')||'',co:(cI>=0?c[cI]:'')||''});
+      }
+    }else{
+      const d=await file.arrayBuffer(),wb=XLSX.read(d,{type:'array'});
+      const ws=wb.Sheets[wb.SheetNames[0]],rows=XLSX.utils.sheet_to_json(ws,{header:1});
+      if(!rows.length){toast('文件为空','err');pw.style.display='none';return;}
+      const hdr=rows[0].map(h=>String(h||'').toLowerCase().trim());
+      const eI=hdr.indexOf('email'),sI=hdr.indexOf('email_suffix'),uI=hdr.indexOf('uid'),cI=hdr.findIndex(h=>h.includes('公司')||h.includes('企业'));
+      if(eI<0||sI<0){toast('未找到 email 和 email_suffix 列。文件列名: '+hdr.join(', '),'err');pw.style.display='none';return;}
+      for(let i=1;i<rows.length;i++){
+        const rw=rows[i];if(!rw) continue;
+        const p=String(rw[eI]||'').trim(),s=String(rw[sI]||'').trim();
+        if(!s||s==='None'||s==='') continue;
+        recs.push({p,s:(s.startsWith('@')?'':'@')+s,uid:String(rw[uI]||'').trim(),co:String(cI>=0?rw[cI]:'').trim()});
+      }
+    }
+
+    // 去重
+    const seen=new Set();recs=recs.filter(r=>{const k=r.p+r.s;if(seen.has(k)) return false;seen.add(k);return true;});
+    const total=recs.length;
+    if(!total){toast('未找到有效邮箱记录','err');pw.style.display='none';return;}
+
+    // 域名去重统计
+    const domains=[...new Set(recs.map(r=>r.s.replace('@','')))];
+    di.style.display='block';
+    di.innerHTML=`<b>📊 文件解析结果</b>：共 <b>${total}</b> 条邮箱记录，涉及 <b>${domains.length}</b> 个唯一域名。正在预检DNS...`;
+    pl.textContent=`${domains.length} 个域名 DNS 预检中...`;
+    pf.style.width='8%';pp.textContent='8%';
+
+    // DNS预检（并发10个域名）
+    const chunks=[];for(let i=0;i<domains.length;i+=10) chunks.push(domains.slice(i,i+10));
+    let dDone=0;
+    for(const ch of chunks){
+      await Promise.all(ch.map(d=>Promise.all([checkMX(d),checkWeb(d)])));
+      dDone+=ch.length;
+      const pct=8+Math.round(12*dDone/domains.length);
+      pf.style.width=pct+'%';pp.textContent=pct+'%';pl.textContent=`DNS预检: ${dDone}/${domains.length} 域名`;
+    }
+
+    // 批量检测（并发3条）
+    di.innerHTML=`<b>📊 文件解析结果</b>：共 <b>${total}</b> 条记录，<b>${domains.length}</b> 个域名。DNS预检完成，开始逐条检测...`;
+    const results=[],CONCUR=3;let done=0;
+    for(let i=0;i<total;i+=CONCUR){
+      const batch=[];
+      for(let j=i;j<Math.min(i+CONCUR,total);j++){
+        batch.push((async()=>{
+          const rec=recs[j],r=await analyze(rec.p,rec.s);
+          r.uid=rec.uid;r.company=rec.co;results[j]=r;
+          done++;
+          const pct=20+Math.round(80*done/total);
+          pf.style.width=pct+'%';pp.textContent=pct+'%';pl.textContent=`检测中: ${done}/${total}`;
+        })());
+      }
+      await Promise.all(batch);
+    }
+
+    ALL=results.filter(r=>r);
+    // 排序: 极高 > 高 > 中 > 低
+    const o={极高:0,高:1,中:2,低:3};ALL.sort((a,b)=>(o[a.risk]||9)-(o[b.risk]||9));
+    upStats(ALL);renderTable();pw.style.display='none';di.style.display='none';
+    const cr=ALL.filter(r=>r.risk==='极高').length,hi=ALL.filter(r=>r.risk==='高').length;
+    if(cr+hi>0) toast(`✅ 检测完成! 极高风险 ${cr} 条，高风险 ${hi} 条`,cr>0?'err':'info');
+    else toast(`✅ 检测完成! 共 ${total} 条，未发现高风险`,'ok');
+  }catch(e){console.error(e);toast('处理出错: '+e.message,'err');pw.style.display='none';}
+}
+
+function upStats(rs){
+  const c={极高:0,高:0,中:0,低:0};rs.forEach(r=>{c[r.risk]=(c[r.risk]||0)+1});
+  ['T','C','H','M','S'].forEach((k,i)=>{const v=c[['极高','高','中','低','低'][i]]||0;document.getElementById('n'+k).textContent=v;document.getElementById('d'+k).textContent=v;});
+  $('nT').textContent=rs.length;$('dT').textContent=rs.length;
+}
+
+function applyFilter(){
+  const s=($('fSearch').value||'').toLowerCase(),risk=$('fRisk').value;
+  let f=ALL;if(risk) f=f.filter(r=>r.risk===risk);
+  if(s) f=f.filter(r=>(r.full_email||'').toLowerCase().includes(s)||(r.domain||'').toLowerCase().includes(s)||(r.known_company||'').includes(s)||(r.company||'').includes(s));
+  $('fCnt').textContent=`显示 ${f.length} / ${ALL.length} 条`;
+  renderRows(f);
+}
+
+function renderTable(){$('rwrap').style.display='block';applyFilter();}
+
+function renderRows(rows){
+  const tb=$('tbody'),em={极高:'🔴',高:'🟠',中:'🟡',低:'🟢'},bc={极高:'badge-cr',高:'badge-hi',中:'badge-md',低:'badge-sf'};
+  if(!rows.length){tb.innerHTML='<tr><td colspan="15" style="text-align:center;padding:40px;color:#bbb">没有匹配的记录</td></tr>';return;}
+  tb.innerHTML=rows.map((r,i)=>{
+    const rc=r.risk==='极高'?'row-cr':r.risk==='高'?'row-hi':'';
+    return`<tr class="${rc}">
+      <td>${i+1}</td><td><span class="ellip" title="${r.uid||''}">${(r.uid||'').substring(0,12)}</span></td>
+      <td><span class="ellip" title="${r.company||''}">${(r.company||'').substring(0,18)}</span></td>
+      <td>${r.prefix||''}</td><td><span class="ellip" title="${r.domain||''}">${r.domain||''}</span></td>
+      <td><span class="ellip" title="${r.full_email||''}">${r.full_email||''}</span></td>
+      <td><span class="badge ${bc[r.risk]||'badge-er'}">${em[r.risk]||''} ${r.risk}</span></td>
+      <td>${r.risk_score}</td>
+      <td><span class="ellip" title="${r.mx_service||''}">${(r.mx_service||'').substring(0,20)}</span></td>
+      <td>${r.has_website?'✅':'❌'}</td>
+      <td><span class="tag ${r.whois_risk==='高危'?'tag-red':r.whois_risk==='存疑'?'tag-orange':'tag-green'}">${r.whois_risk||'-'}</span></td>
+      <td>${r.typo_detail?'<span class="tag tag-red" title="'+r.typo_detail+'">⚠ 仿冒</span>':'-'}</td>
+      <td><span class="ellip" title="${r.known_company||''}">${(r.known_company||'').substring(0,14)}</span></td>
+      <td><span class="ellip" title="${(r.reasons||[]).join('; ')}">${(r.reasons||[]).join('; ').substring(0,32)}</span></td>
+      <td><span class="ellip2" title="${r.verdict||''}" style="color:${r.risk==='极高'?'#C62828':r.risk==='高'?'#E65100':r.risk==='中'?'#F57F17':'#2E7D32'}">${(r.verdict||'').substring(0,45)}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+function exportXlsx(){
+  if(!ALL.length){toast('无数据可导出','err');return;}
+  if(typeof XLSX==='undefined'){toast('XLSX库未加载，请检查网络','err');return;}
+  const d=[['序号','UID','企业名称','邮箱前缀','邮箱域名','完整邮箱','风险等级','风险评分','MX邮件服务','MX详情','是否有网站','网站IP','WHOIS风险','WHOIS详情','TypoSquatting','企业匹配','前缀异常','详细发现','最终结论']];
+  ALL.forEach((r,i)=>d.push([i+1,r.uid||'',r.company||'',r.prefix,r.domain,r.full_email,r.risk,r.risk_score,r.mx_service||'',r.mx_detail||'',r.has_website?'是':'否',r.website_ip||'',r.whois_risk||'',r.whois_detail||'',r.typo_detail||'-',r.known_company||'-',r.prefix_issues||'-',(r.reasons||[]).join('; '),r.verdict||'']));
+  const ws=XLSX.utils.aoa_to_sheet(d),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'检测结果');XLSX.writeFile(wb,'邮箱检测结果.xlsx');toast('Excel导出成功!','ok');
+}
+
+// 启动
+$('inP').addEventListener('keydown',e=>{if(e.key==='Enter') doSingle();});
+$('inS').addEventListener('keydown',e=>{if(e.key==='Enter') doSingle();});
+$('nT').textContent='0';$('dT').textContent='0';$('nC').textContent='0';$('dC').textContent='0';$('nH').textContent='0';$('dH').textContent='0';$('nM').textContent='0';$('dM').textContent='0';$('nS').textContent='0';$('dS').textContent='0';
+</script>
+</body>
+</html>

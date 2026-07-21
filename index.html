@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0d2247">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="邮箱检测">
+<title>企悦会邮箱检测 v4.0</title>
+<!-- SheetJS CDN 三重容错 -->
+<script src="https://cdn.bootcdn.net/ajax/libs/xlsx/0.20.2/xlsx.full.min.js"></script>
+<script>if(typeof XLSX==='undefined'){document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.20.2/xlsx.full.min.js"><\/script>');}</script>
+<script>if(typeof XLSX==='undefined'){document.write('<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"><\/script>');}</script>
+<!-- QRCode.js CDN -->
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<style>
+:root{
+  --blue:#0d2247;--blue2:#2255a4;--red:#C62828;--orange:#E65100;--yellow:#F9A825;--green:#2E7D32;
+  --bg:#f0f2f5;--card:#fff;--text:#2c3e50;--muted:#888;--border:#e0e4e8;
+  --radius:14px;--shadow:0 2px 12px rgba(0,0,0,.06);
+  --safe-bottom:env(safe-area-inset-bottom,12px);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+  background:var(--bg);color:var(--text);min-height:100vh;
+  -webkit-tap-highlight-color:transparent;
+  -webkit-font-smoothing:antialiased;
+}
+
+/* Header */
+.app-header{
+  background:linear-gradient(135deg,#0d2247,#1a3f7a,#2255a4);
+  color:#fff;padding:12px 16px;padding-top:max(12px,env(safe-area-inset-top));
+  display:flex;align-items:center;justify-content:space-between;
+  position:sticky;top:0;z-index:100;
+}
+.app-header h1{font-size:16px;font-weight:700;letter-spacing:.3px}
+.app-header .ver{font-size:10px;opacity:.7;background:rgba(255,255,255,.12);padding:3px 10px;border-radius:10px}
+.header-actions{display:flex;gap:6px}
+.icon-btn{
+  width:36px;height:36px;border-radius:50%;border:none;background:rgba(255,255,255,.15);
+  color:#fff;font-size:16px;cursor:pointer;display:flex;align-items:center;justify-content:center;
+  transition:all .2s;
+}
+.icon-btn:active{background:rgba(255,255,255,.3);transform:scale(.92)}
+
+/* Stats Strip */
+.stats-strip{
+  display:flex;gap:8px;overflow-x:auto;padding:12px 12px 4px;
+  -webkit-overflow-scrolling:touch;scrollbar-width:none;
+}
+.stats-strip::-webkit-scrollbar{display:none}
+.stat-chip{
+  flex:0 0 auto;min-width:56px;text-align:center;padding:10px 14px;
+  border-radius:12px;background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.04);
+  border-top:3px solid transparent;transition:all .2s;
+}
+.stat-chip:active{transform:scale(.95)}
+.stat-chip .sc-num{font-size:22px;font-weight:800;line-height:1.1}
+.stat-chip .sc-label{font-size:10px;color:var(--muted);margin-top:2px}
+.stat-chip.total{border-top-color:var(--blue2)}.stat-chip.total .sc-num{color:var(--blue2)}
+.stat-chip.critical{border-top-color:var(--red)}.stat-chip.critical .sc-num{color:var(--red)}
+.stat-chip.high{border-top-color:var(--orange)}.stat-chip.high .sc-num{color:var(--orange)}
+.stat-chip.medium{border-top-color:var(--yellow)}.stat-chip.medium .sc-num{color:#F57F17}
+.stat-chip.safe{border-top-color:var(--green)}.stat-chip.safe .sc-num{color:var(--green)}
+
+/* Input Card */
+.input-card{
+  margin:12px;padding:16px;background:var(--card);border-radius:var(--radius);
+  box-shadow:var(--shadow);
+}
+.input-hint{font-size:11px;color:var(--muted);margin-bottom:8px;display:flex;align-items:center;gap:4px}
+.email-input{
+  width:100%;height:50px;font-size:16px;border:2px solid var(--border);
+  border-radius:12px;padding:0 14px;background:#f8f9fb;
+  transition:all .2s;-webkit-appearance:none;
+}
+.email-input:focus{border-color:var(--blue2);background:#fff;outline:none;box-shadow:0 0 0 3px rgba(34,85,164,.08)}
+.email-input::placeholder{color:#bbb;font-size:14px}
+.btn-row{display:flex;gap:10px;margin-top:12px}
+.btn{
+  flex:1;height:48px;border:none;border-radius:12px;font-size:15px;font-weight:700;
+  cursor:pointer;transition:all .15s;letter-spacing:.2px;
+  display:flex;align-items:center;justify-content:center;gap:6px;
+}
+.btn:active{transform:scale(.97)}
+.btn-primary{background:linear-gradient(135deg,#2255a4,#1a3f7a);color:#fff;box-shadow:0 4px 14px rgba(34,85,164,.25)}
+.btn-primary:active{box-shadow:0 2px 6px rgba(34,85,164,.15)}
+.btn-primary:disabled{background:#b0bec5;box-shadow:none;cursor:wait}
+.btn-secondary{background:var(--bg);color:var(--blue2);border:1.5px solid var(--border)}
+.btn-secondary:active{background:#e8ecf0}
+.btn-outline-sm{
+  padding:8px 14px;height:36px;border:1.5px solid var(--border);border-radius:10px;
+  background:var(--card);font-size:12px;font-weight:600;color:var(--text);cursor:pointer;
+  white-space:nowrap;transition:all .15s;
+}
+.btn-outline-sm:active{background:var(--bg)}
+
+/* Progress */
+.progress-wrap{display:none;margin:0 12px 8px}
+.progress-bar{height:5px;background:#e8ecf0;border-radius:3px;overflow:hidden}
+.progress-fill{height:100%;background:linear-gradient(90deg,#2255a4,#5b9bd5);border-radius:3px;width:0%;transition:width .3s}
+.progress-text{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:4px}
+
+/* Result Card */
+.result-card{
+  margin:12px;background:var(--card);border-radius:var(--radius);overflow:hidden;
+  box-shadow:var(--shadow);animation:slideUp .35s ease;
+}
+@keyframes slideUp{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.03)}}
+
+.result-header{
+  padding:18px 16px;display:flex;justify-content:space-between;align-items:center;color:#fff;
+  position:relative;overflow:hidden;
+}
+.result-header::after{
+  content:'';position:absolute;top:-30px;right:-30px;width:100px;height:100px;
+  background:rgba(255,255,255,.08);border-radius:50%;
+}
+.result-header.critical{background:linear-gradient(135deg,#C62828,#d32f2f)}
+.result-header.high{background:linear-gradient(135deg,#E65100,#ef6c00)}
+.result-header.medium{background:linear-gradient(135deg,#F9A825,#fbc02d)}
+.result-header.safe{background:linear-gradient(135deg,#2E7D32,#43a047)}
+.result-header .rh-email{font-size:15px;font-weight:700;word-break:break-all;position:relative;z-index:1}
+.result-header .rh-label{font-size:12px;opacity:.9;margin-top:3px;position:relative;z-index:1}
+.result-header .rh-score{text-align:right;position:relative;z-index:1}
+.result-header .rh-score .big{font-size:32px;font-weight:800;line-height:1}
+.result-header .rh-score .unit{font-size:11px;opacity:.8}
+
+.result-body{padding:14px 16px}
+.info-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.info-item{
+  background:#f8fafd;border-radius:10px;padding:11px 13px;
+  transition:all .15s;
+}
+.info-item:active{background:#eef2f8}
+.info-item label{font-size:10px;color:#aaa;display:block;margin-bottom:3px;text-transform:uppercase;letter-spacing:.3px}
+.info-item .val{font-size:13px;font-weight:600;color:#333;word-break:break-all}
+.info-item .val.danger{color:var(--red)}
+.info-item .val.warning{color:var(--orange)}
+.info-item .val.success{color:var(--green)}
+.info-full{grid-column:1/-1}
+
+.reasons-box{
+  margin-top:10px;background:#fffbf5;border:1px solid #ffe0b2;border-radius:10px;
+  padding:12px 14px;
+}
+.reasons-box summary{font-size:13px;font-weight:700;color:var(--orange);cursor:pointer;list-style:none}
+.reasons-box summary::-webkit-details-marker{display:none}
+.reasons-box ul{margin-top:8px;padding-left:4px}
+.reasons-box li{font-size:12px;color:#666;padding:4px 0;list-style:inside;line-height:1.5}
+.verdict-bar{
+  margin-top:10px;padding:12px 14px;border-radius:10px;
+  font-size:13px;font-weight:700;line-height:1.5;
+}
+.verdict-bar.critical{background:#FFF5F5;color:var(--red);border-left:4px solid var(--red)}
+.verdict-bar.high{background:#FFF8F3;color:var(--orange);border-left:4px solid var(--orange)}
+.verdict-bar.medium{background:#FFFDE7;color:#F57F17;border-left:4px solid var(--yellow)}
+.verdict-bar.safe{background:#E8F5E9;color:var(--green);border-left:4px solid var(--green)}
+
+/* Batch Filter */
+.batch-filter{
+  display:flex;gap:8px;padding:0 12px 10px;flex-wrap:wrap;align-items:center;
+  position:sticky;top:52px;background:var(--bg);z-index:10;padding-top:8px;
+}
+.batch-filter input{
+  flex:1;min-width:140px;height:38px;font-size:14px;border:1.5px solid var(--border);
+  border-radius:10px;padding:0 12px;background:var(--card);
+}
+.batch-filter select{
+  height:38px;font-size:13px;border:1.5px solid var(--border);
+  border-radius:10px;padding:0 8px;background:var(--card);
+}
+.batch-filter .fcount{font-size:11px;color:var(--muted);white-space:nowrap}
+
+/* Batch Card List */
+.batch-list{display:flex;flex-direction:column;gap:6px;padding:0 12px}
+.batch-item{
+  background:var(--card);border-radius:10px;padding:10px 14px;
+  box-shadow:0 1px 3px rgba(0,0,0,.03);transition:all .15s;
+}
+.batch-item:active{background:#f5f7fa}
+.batch-item.critical{border-left:4px solid var(--red)}
+.batch-item.high{border-left:4px solid var(--orange)}
+.batch-item .bi-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.batch-item .bi-email{font-size:13px;font-weight:600;flex:1;word-break:break-all;min-width:0}
+.batch-item .bi-risk{
+  font-size:10px;font-weight:700;padding:3px 10px;border-radius:10px;white-space:nowrap;flex-shrink:0
+}
+.bi-risk.critical{background:#FFCDD2;color:#B71C1C}
+.bi-risk.high{background:#FFE0B2;color:#E65100}
+.bi-risk.medium{background:#FFF9C4;color:#F57F17}
+.bi-risk.safe{background:#C8E6C9;color:#2E7D32}
+.batch-item .bi-detail{display:none;margin-top:8px;padding-top:8px;border-top:1px solid #f0f2f5}
+.batch-item.expanded .bi-detail{display:block}
+.batch-item .bi-summary{font-size:11px;color:var(--muted);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.batch-item .bi-toggle{font-size:10px;color:var(--blue2);margin-top:4px;cursor:pointer}
+
+/* Empty State */
+.empty-state{text-align:center;padding:50px 20px;color:#bbb}
+.empty-state .empty-icon{font-size:48px;margin-bottom:12px}
+.empty-state .empty-text{font-size:14px}
+
+/* QR Overlay */
+.qr-overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;
+  display:flex;align-items:center;justify-content:center;
+  animation:fadeIn .2s;
+}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.qr-sheet{
+  background:var(--card);border-radius:18px;padding:28px 24px 20px;
+  width:calc(100vw - 48px);max-width:320px;text-align:center;
+  animation:slideUp .3s ease;
+}
+.qr-sheet h3{font-size:16px;margin-bottom:6px;color:var(--blue)}
+.qr-sheet .qr-hint{font-size:12px;color:var(--muted);margin-bottom:16px}
+.qr-sheet canvas{border-radius:12px;display:inline-block!important}
+.qr-sheet .qr-url{font-size:10px;color:#bbb;word-break:break-all;margin:12px 0;background:#f8f9fb;padding:8px 12px;border-radius:8px}
+.qr-sheet .qr-actions{display:flex;gap:8px;margin-top:8px}
+.qr-sheet .qr-actions button{flex:1}
+
+/* Toast */
+.toast{
+  position:fixed;bottom:max(20px,var(--safe-bottom));left:50%;transform:translateX(-50%);
+  padding:12px 22px;border-radius:10px;color:#fff;font-size:13px;font-weight:600;
+  z-index:9999;display:none;animation:slideUp .3s;
+  box-shadow:0 4px 20px rgba(0,0,0,.25);white-space:nowrap;max-width:90vw;
+  text-align:center;
+}
+.toast.ok{background:var(--green)}.toast.err{background:var(--red)}.toast.info{background:var(--blue2)}
+
+/* Info banner */
+.info-banner{
+  margin:0 12px 8px;padding:10px 14px;background:#f0f7ff;
+  border:1px solid #bbdefb;border-radius:10px;font-size:12px;color:var(--blue2);
+  display:none;
+}
+
+/* Bottom toolbar */
+.bottom-bar{
+  display:flex;gap:8px;padding:12px;padding-bottom:max(12px,var(--safe-bottom));
+  justify-content:center;flex-wrap:wrap;
+}
+.bottom-bar button{flex:1;max-width:140px}
+
+/* Batch actions bar */
+.batch-actions{display:flex;gap:8px;padding:12px;justify-content:center;flex-wrap:wrap}
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header class="app-header">
+  <div><h1>📧 企悦会邮箱检测</h1></div>
+  <div class="header-actions">
+    <span class="ver">v4.0</span>
+    <button class="icon-btn" onclick="showQR()" title="分享二维码">📤</button>
+  </div>
+</header>
+
+<!-- Stats Strip -->
+<div class="stats-strip" id="statsBar">
+  <div class="stat-chip total"><div class="sc-num" id="nT">0</div><div class="sc-label">总数</div></div>
+  <div class="stat-chip critical"><div class="sc-num" id="nC">0</div><div class="sc-label">极高风险</div></div>
+  <div class="stat-chip high"><div class="sc-num" id="nH">0</div><div class="sc-label">高风险</div></div>
+  <div class="stat-chip medium"><div class="sc-num" id="nM">0</div><div class="sc-label">中风险</div></div>
+  <div class="stat-chip safe"><div class="sc-num" id="nS">0</div><div class="sc-label">低/正常</div></div>
+</div>
+
+<!-- Input Card -->
+<div class="input-card">
+  <div class="input-hint">💡 直接粘贴完整邮箱地址，自动识别前缀和域名</div>
+  <input type="email" id="emailInput" class="email-input"
+         placeholder="粘贴邮箱，如 name@company.com"
+         inputmode="email" autocomplete="email" autocapitalize="none" autofocus>
+  <div class="btn-row">
+    <button id="btnCheck" class="btn btn-primary" onclick="doSingleCheck()">🔍 开始检测</button>
+  </div>
+  <div class="btn-row" style="margin-top:8px">
+    <button class="btn btn-secondary" onclick="document.getElementById('fileInput').click()">📁 批量导入表格</button>
+    <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" onchange="handleBatchFile(this.files[0])" style="display:none">
+  </div>
+</div>
+
+<!-- Progress -->
+<div class="progress-wrap" id="progWrap">
+  <div class="progress-bar"><div class="progress-fill" id="progFill"></div></div>
+  <div class="progress-text"><span id="progLabel">等待...</span><span id="progPct">0%</span></div>
+</div>
+
+<!-- Info Banner -->
+<div class="info-banner" id="infoBanner"></div>
+
+<!-- Results Area -->
+<div id="resultsArea"></div>
+
+<!-- QR Overlay -->
+<div class="qr-overlay" id="qrOverlay" style="display:none" onclick="if(event.target===this)closeQR()">
+  <div class="qr-sheet">
+    <h3>📱 扫码打开工具</h3>
+    <div class="qr-hint">用手机相机扫描二维码即可打开</div>
+    <div id="qrContainer"></div>
+    <div class="qr-url" id="qrUrl"></div>
+    <div class="qr-actions">
+      <button class="btn btn-secondary" style="height:40px;font-size:13px" onclick="copyUrl()">📋 复制链接</button>
+      <button class="btn btn-outline-sm" style="height:40px;font-size:13px;flex:1" onclick="closeQR()">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ============================================================
+// 数据 & 规则（与桌面版 v3.1 完全一致）
+// ============================================================
+const BL={
+  'lesdo.cn':{v:'【确认虚假】空壳域名。LESDO产品2021年关停，域名2026年4月20日由个人(林谊帆)注册。安群Xmail托管，无网站。',mx:'安群Xmail(廉价托管)',co:'北京蓝城兄弟信息技术有限公司',of:'@blued.com / @blued.cn / @bluecity.com'},
+  'xiaohemediacal.com':{v:'【确认虚假-TypoSquatting】仿冒字节跳动正版xiaohemedical.com(medical→mediacal多字母a)。正版用飞书邮箱，仿冒用安群Xmail。',mx:'安群Xmail(廉价托管)',co:'字节跳动',of:'xiaohemedical.com(飞书)/@bytedance.com'},
+  'hailfwh.com':{v:'【确认虚假】操作日志标注为"异常邮箱"已下架。czp添加后自行下架。安群Xmail托管，无网站。',mx:'安群Xmail(廉价托管)',co:'武汉微思敦',of:'@wesdom.me / @wsdsocial.com'},
+  'wegotime.com':{v:'【高度疑似】完美世界(A股002624)官方域名为@pwrd.com。无公开关联信息。安群Xmail托管，无网站。',mx:'安群Xmail(廉价托管)',co:'完美世界',of:'@pwrd.com'},
+  'globalms.cn':{v:'【高度疑似】注册人曾昭铭(个人)，联系QQ邮箱。益普索为法国上市企业，不可能用个人域名。',mx:'安群Xmail(廉价托管)',co:'益普索(Ipsos)',of:'@ipsos.com'},
+  'c103.zefav.com':{v:'【高度疑似】三级子域名非企业标准格式。父域名Spaceship注册。安群Xmail托管，无网站。',mx:'安群Xmail(廉价托管)',co:'北京国信网联',of:'非三级子域名格式'},
+};
+const SUS_MX={anqun:'安群Xmail(所有虚假域名均用此平台)',mailgun:'Mailgun(邮件API-非企业邮箱)',sendgrid:'SendGrid(邮件API-非企业邮箱)'};
+const ENT_MX=[['feishu.cn','飞书企业邮箱'],['larksuite.com','飞书'],['qq.com','腾讯企业邮箱'],['exmail.qq.com','腾讯企业邮箱'],['ym.163.com','网易企业邮箱'],['qiye.163.com','网易企业邮箱'],['163.com','网易企业邮箱'],['outlook.com','Microsoft 365'],['protection.outlook.com','Microsoft 365'],['google.com','Google Workspace'],['googlemail.com','Google Workspace'],['aliyun.com','阿里企业邮箱'],['zoho.com','Zoho Mail']];
+const KN={bytedance:'字节跳动',meituan:'美团',tencent:'腾讯',alibaba_inc:'阿里巴巴',jd:'京东',baidu:'百度',xiaomi:'小米',xdf:'新东方',zuoyebang:'作业帮',kuaishou:'快手',huawei:'华为',mihoyo:'米哈游',tesla:'特斯拉',lianjia:'链家',ke:'贝壳',tal:'好未来',yili:'伊利',xiaohongshu:'小红书',lenovo:'联想',sf_express:'顺丰',kanzhun:'BOSS直聘',antgroup:'蚂蚁集团',bilibili:'哔哩哔哩',blued:'蓝城兄弟(官方)',blued_cn:'蓝城兄弟(官方)',bluecity:'蓝城兄弟(官方)',wesdom:'微思敦(官方)',wsdsocial:'微思敦(官方)',cfldcn:'华夏幸福',xiaohemedical:'字节跳动-小荷医疗(正版)',ipsos:'益普索(正版)',pwrd:'完美世界(正版)',hikvision:'海康威视',dreame:'追觅科技',trip:'携程',nio:'蔚来',lixiang:'理想汽车',honor:'荣耀',papegames:'叠纸科技',kanyun:'猿辅导',se:'施耐德电气',hellobike:'哈啰',gaodun:'高顿教育',dianzhong:'点众科技',want_want:'旺旺集团',ly:'同程',zhangmen:'掌门一对一',zhongan:'众安保险',unionpay:'中国银联',bluefocus:'蓝色光标',transsion:'传音控股',shopee:'虾皮',kunlun_inc:'昆仑万维',gientech:'中电金信',hirain:'经纬恒润',dcarlife:'懂车帝',hand_china:'汉得信息',venustech:'启明星辰',sunac:'融创',citicbank:'中信银行',spdb:'浦发银行',cmbc:'民生银行',shinewing:'信永中和',zhonglun:'中伦律所',pingan:'中国平安',chinatelecom:'中国电信',ibaiqiu:'百秋',cyou_inc:'畅游',yuanqisenlin:'元气森林',jiyunhudong:'字节跳动(激云)',bytedance:'字节跳动',corp_netease:'网易',h_partners:'华为(合作方)',bjrcb:'北京农商行',bankofbeijing:'北京银行',gaodun:'高顿教育'};
+
+// DNS缓存 (sessionStorage持久化)
+const DNS=new Map();
+try{const saved=sessionStorage.getItem('email_checker_dns');if(saved){for(const[k,v]of JSON.parse(saved)) DNS.set(k,v);}}catch(e){}
+function saveDNS(){try{const a=[];for(const[k,v]of DNS){if(a.length<2000)a.push([k,v]);}sessionStorage.setItem('email_checker_dns',JSON.stringify(a));}catch(e){}}
+
+// DNS-over-HTTPS (Cloudflare + Google双路)
+async function dnsQ(domain,type='MX'){
+  const k=`${domain}:${type}`;
+  if(DNS.has(k)) return DNS.get(k);
+  const urls=[
+    `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(domain)}&type=${type}`,
+    `https://dns.google/resolve?name=${encodeURIComponent(domain)}&type=${type}`,
+  ];
+  for(const url of urls){
+    try{
+      const r=await fetch(url,{headers:{'Accept':'application/dns-json'}});
+      if(!r.ok) continue;
+      const d=await r.json();
+      if(!d.Answer){DNS.set(k,[]);return[];}
+      let ans;
+      if(type==='MX') ans=d.Answer.map(a=>`${a.data.preference} ${a.data.exchange}`).sort();
+      else ans=d.Answer.map(a=>a.data);
+      DNS.set(k,ans);saveDNS();return ans;
+    }catch(e){continue;}
+  }
+  DNS.set(k,[]);return[];
+}
+
+async function checkMX(domain){
+  const r=await dnsQ(domain,'MX');
+  if(!r.length) return{svc:'无MX记录(无法收发邮件)',risk:'高危',det:'该域名未配置邮件服务器，极可能是空壳域名'};
+  const t=r.join(' ').toLowerCase();
+  for(const[sig,name]of ENT_MX){if(t.includes(sig)) return{svc:name,risk:'正常',det:'企业级邮件服务 ('+name+')，MX: '+r[0]};}
+  for(const[sig,desc]of Object.entries(SUS_MX)){if(t.includes(sig)) return{svc:desc,risk:'高危',det:'廉价/非企业邮件平台，与已确认虚假域名特征一致。MX: '+r[0]};}
+  if(/google|microsoft|outlook|qq\.com|163\.com|feishu|lark/.test(t)) return{svc:'企业级邮件服务',risk:'正常',det:'检测到企业级邮件基础设施'};
+  return{svc:'未知('+(r[0]||'').substring(0,35)+')',risk:'存疑',det:'非主流邮件平台，需人工核查'};
+}
+
+async function checkWeb(domain){
+  const a=await dnsQ(domain,'A');if(a.length) return{has:true,ip:a[0]};
+  const c=await dnsQ(domain,'CNAME');if(c.length) return{has:true,ip:c[0]};
+  const w=await dnsQ('www.'+domain,'A');if(w.length) return{has:true,ip:w[0]};
+  return{has:false,ip:''};
+}
+
+function levenshtein(a,b){
+  if(a.length<b.length) return levenshtein(b,a);if(b.length===0) return a.length;
+  let p=Array.from({length:b.length+1},(_,i)=>i);
+  for(let i=0;i<a.length;i++){let c=[i+1];for(let j=0;j<b.length;j++) c.push(Math.min(p[j+1]+1,c[j]+1,p[j]+(a[i]!==b[j]?1:0)));p=c;}
+  return p[b.length];
+}
+
+function checkTypo(domain){
+  const core=domain.split('.')[0],m=[];
+  for(const[k,v]of Object.entries(KN)){const kc=k.split('.')[0];if(kc===core) continue;
+    const d=levenshtein(core,kc),mx=Math.max(core.length,kc.length);if(mx===0)continue;
+    const s=(1-d/mx)*100;if(s>=75) m.push({domain:k,company:v,sim:Math.round(s)+'%',dist:d});}
+  return m.sort((a,b)=>parseFloat(b.sim)-parseFloat(a.sim)).slice(0,3);
+}
+
+function checkPrefix(p){
+  const i=[],x=(p||'').toLowerCase().trim();
+  if(/^\d{6,}$/.test(x)) i.push('纯数字(疑似自动生成)');
+  if(['test','testing','admin','root','demo','guest','user','temp'].includes(x)) i.push('通用词汇"'+x+'"');
+  if(/^[a-z]{1,3}\d{4,8}$/.test(x)&&x.length>=7) i.push('随机生成(短字母+长数字)');
+  if(x.length<=2) i.push('前缀过短');
+  return i;
+}
+
+// ============================================================
+// 综合检测（与桌面版 v3.1 完全一致）
+// ============================================================
+async function analyze(prefix,suffix){
+  prefix=(prefix||'').trim();suffix=(suffix||'').trim().replace(/^@/,'');
+  const domain=suffix,full=prefix+'@'+domain;
+  const r={prefix,domain,suffix:'@'+domain,full_email:full,risk:'低',risk_score:0,mx_service:'',mx_detail:'',mx_risk:'',has_website:false,website_ip:'',whois_risk:'',whois_detail:'',typo_detail:'',prefix_issues:'',known_company:'',reasons:[],verdict:''};
+  if(!domain){r.risk='无效';r.verdict='邮箱后缀为空';return r;}
+
+  // 黑名单
+  for(const[fd,bl]of Object.entries(BL)){if(domain===fd||domain.endsWith('.'+fd)){r.risk='极高';r.risk_score=100;r.reasons.push('[黑名单] '+fd);r.verdict=bl.v;r.mx_service=bl.mx;r.has_website=false;r.known_company='冒充: '+bl.co+' | 官方: '+bl.of;return r;}}
+
+  // MX
+  const mx=await checkMX(domain);r.mx_service=mx.svc;r.mx_detail=mx.det;r.mx_risk=mx.risk;
+  if(mx.risk==='高危'){r.risk_score+=50;r.reasons.push('[MX高危] '+mx.svc);r.risk='高';}else if(mx.risk==='存疑') r.risk_score+=20;
+
+  // 网站
+  const w=await checkWeb(domain);r.has_website=w.has;r.website_ip=w.ip;
+  if(!w.has){r.risk_score+=20;r.reasons.push('[空壳] 无A/CNAME/www记录');}
+
+  // Typo
+  const ty=checkTypo(domain);
+  if(ty.length){r.typo_detail=ty.map(t=>'仿冒'+t.company+'的'+t.domain+'(相似度'+t.sim+')').join('; ');r.risk_score+=40;r.reasons.push('[TypoSquatting] '+r.typo_detail);if(['低','中'].includes(r.risk)) r.risk='高';}
+
+  // WHOIS推断
+  const wf=[];if(/\.(top|xyz|cc|kim|pro|online|club|site|me)$/.test(domain)) wf.push('非主流TLD');if(wf.length){r.whois_risk='存疑';r.whois_detail=wf.join(';');r.risk_score+=15;r.reasons.push('[WHOIS推断] '+wf.join(';'));}else{r.whois_risk='正常';r.whois_detail='域名特征无明显异常';}
+
+  // 前缀
+  const pf=checkPrefix(prefix);if(pf.length){r.prefix_issues=pf.join(';');r.risk_score+=10;r.reasons.push('[前缀] '+r.prefix_issues);}
+
+  // 企业库
+  if(KN[domain]) r.known_company=KN[domain];
+  if(r.risk_score>=30&&r.known_company) r.reasons.unshift('[注意] 域名在企业库中: '+r.known_company+'，但存在疑点:');
+
+  if(r.risk_score>=80) r.risk='极高';else if(r.risk_score>=50) r.risk='高';else if(r.risk_score>=25) r.risk='中';
+  if(!r.reasons.length) r.reasons.push('未发现明显异常');
+  if(r.risk==='极高') r.verdict='【极高风险-建议立即撤销】'+r.reasons.join('; ');
+  else if(r.risk==='高') r.verdict='【高风险-建议人工核查后撤销】'+r.reasons.join('; ');
+  else if(r.risk==='中') r.verdict='【中风险-建议进一步核实】'+r.reasons.join('; ');
+  else r.verdict='【正常】未发现明显造假特征';
+  return r;
+}
+
+// ============================================================
+// 手机版 UI 逻辑
+// ============================================================
+let ALL=[];
+let currentMode='single'; // 'single' | 'batch'
+
+function $(id){return document.getElementById(id);}
+function toast(msg,type='info'){
+  const t=$('toast');t.textContent=msg;t.className='toast '+type;t.style.display='block';
+  clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',3000);
+}
+
+// 解析邮箱
+function parseEmail(input){
+  const t=input.trim();const at=t.lastIndexOf('@');
+  if(at===-1) return{prefix:'',domain:''};
+  return{prefix:t.substring(0,at).trim(),domain:t.substring(at+1).trim()};
+}
+
+// 单条检测
+async function doSingleCheck(){
+  const input=$('emailInput').value.trim();
+  if(!input){toast('请输入邮箱地址','err');$('emailInput').focus();return;}
+
+  const {prefix,domain}=parseEmail(input);
+  if(!domain){
+    // 可能只输入了域名，当作只有域名处理
+    if(input.includes('.')){
+      const r=await analyze('',input);
+      ALL=[r];currentMode='single';
+      renderSingleResult(r);updateStats();
+      const e={极高:'🔴',高:'🟠',中:'🟡',低:'🟢'};
+      toast(`${e[r.risk]} ${r.risk}风险`,r.risk==='极高'?'err':r.risk==='高'?'info':'ok');
+      return;
+    }
+    toast('无法解析邮箱域名，请输入完整邮箱如 name@company.com','err');
+    $('emailInput').focus();return;
+  }
+
+  const btn=$('btnCheck');btn.disabled=true;btn.textContent='⏳ 检测中...';
+
+  try{
+    const r=await analyze(prefix,domain);
+    ALL=[r];currentMode='single';
+    renderSingleResult(r);updateStats();
+    const e={极高:'🔴',高:'🟠',中:'🟡',低:'🟢'};
+    toast(`${e[r.risk]} ${r.risk}风险`,r.risk==='极高'?'err':r.risk==='高'?'info':'ok');
+  }catch(err){
+    console.error(err);toast('检测出错: '+err.message,'err');
+  }finally{
+    btn.disabled=false;btn.textContent='🔍 开始检测';
+  }
+}
+
+function renderSingleResult(r){
+  const area=$('resultsArea');
+  const riskMap={极高:'critical',高:'high',中:'medium',低:'safe'};
+  const rc=riskMap[r.risk]||'safe';
+  const actionMap={极高:'⚠ 建议立即撤销认证',高:'⚠ 建议核查后撤销',中:'建议进一步核实',低:'✅ 正常',无效:'❌ 无效邮箱'};
+
+  const card=document.createElement('div');card.className='result-card';
+  card.innerHTML=`
+    <div class="result-header ${rc}">
+      <div>
+        <div class="rh-email">${esc(r.full_email)}</div>
+        <div class="rh-label">${actionMap[r.risk]||''}</div>
+      </div>
+      <div class="rh-score">
+        <div class="big">${r.risk_score}</div>
+        <div class="unit">/100分</div>
+      </div>
+    </div>
+    <div class="result-body">
+      <div class="info-grid">
+        <div class="info-item"><label>📧 MX邮件服务</label>
+          <div class="val ${r.mx_risk==='高危'?'danger':r.mx_risk==='存疑'?'warning':'success'}">${esc(r.mx_service||'查询中...')}</div></div>
+        <div class="info-item"><label>🌐 网站</label>
+          <div class="val ${r.has_website?'success':'danger'}">${r.has_website?'有 ('+esc(r.website_ip)+')':'❌ 空壳域名'}</div></div>
+        <div class="info-item"><label>🔍 WHOIS推断</label>
+          <div class="val ${r.whois_risk==='存疑'?'warning':'success'}">${esc(r.whois_detail||'...')}</div></div>
+        <div class="info-item"><label>🎯 仿冒检测</label>
+          <div class="val ${r.typo_detail?'danger':''}">${r.typo_detail?'⚠ 命中仿冒':'未发现仿冒'}</div></div>
+        <div class="info-item"><label>🏢 企业匹配</label>
+          <div class="val">${esc(r.known_company||'不在企业库')}</div></div>
+        <div class="info-item"><label>🔑 前缀分析</label>
+          <div class="val">${esc(r.prefix_issues||'无异常')}</div></div>
+      </div>
+      <details class="reasons-box" open>
+        <summary>📋 详细发现 (${r.reasons.length}项)</summary>
+        <ul>${r.reasons.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
+      </details>
+      <div class="verdict-bar ${rc}">${esc(r.verdict)}</div>
+      ${r.risk==='极高'||r.risk==='高'?`
+      <div style="margin-top:8px;display:flex;gap:8px">
+        <button class="btn btn-primary" style="height:40px;font-size:13px;background:linear-gradient(135deg,#C62828,#d32f2f)" onclick="shareResult()">📤 分享此结果</button>
+      </div>`:''}
+    </div>`;
+  area.innerHTML='';area.appendChild(card);
+  card.scrollIntoView({behavior:'smooth',block:'start'});
+  window.scrollBy(0,-10);
+}
+
+// 批量处理
+async function handleBatchFile(file){
+  if(!file)return;
+  const pw=$('progWrap'),pf=$('progFill'),pl=$('progLabel'),pp=$('progPct');
+  pw.style.display='block';pf.style.width='0%';pl.textContent='读取文件中...';pp.textContent='0%';
+
+  try{
+    if(typeof XLSX==='undefined'){toast('XLSX库加载失败，请检查网络后重试','err');pw.style.display='none';return;}
+    const ext=file.name.split('.').pop().toLowerCase();
+    let recs=[];
+
+    if(ext==='csv'){
+      const t=await file.text(),lines=t.split('\n');
+      const hdr=lines[0].split(',').map(h=>h.trim().toLowerCase());
+      const eI=hdr.indexOf('email'),sI=hdr.indexOf('email_suffix'),uI=hdr.indexOf('uid'),cI=hdr.findIndex(h=>h.includes('公司')||h.includes('企业'));
+      for(let i=1;i<lines.length;i++){
+        const c=lines[i].split(','),p=(eI>=0?c[eI]:'')||'',s=(sI>=0?c[sI]:'')||'';
+        if(s&&s!=='None') recs.push({p:p.trim(),s:(s.trim().startsWith('@')?'':'@')+s.trim(),uid:(uI>=0?c[uI]:'')||'',co:(cI>=0?c[cI]:'')||''});
+      }
+    }else{
+      const d=await file.arrayBuffer(),wb=XLSX.read(d,{type:'array'});
+      const ws=wb.Sheets[wb.SheetNames[0]],rows=XLSX.utils.sheet_to_json(ws,{header:1});
+      if(!rows.length){toast('文件为空','err');pw.style.display='none';return;}
+      const hdr=rows[0].map(h=>String(h||'').toLowerCase().trim());
+      const eI=hdr.indexOf('email'),sI=hdr.indexOf('email_suffix'),uI=hdr.indexOf('uid'),cI=hdr.findIndex(h=>h.includes('公司')||h.includes('企业'));
+      if(eI<0||sI<0){toast('未找到 email 和 email_suffix 列。文件列: '+hdr.join(', '),'err');pw.style.display='none';return;}
+      for(let i=1;i<rows.length;i++){
+        const rw=rows[i];if(!rw) continue;
+        const p=String(rw[eI]||'').trim(),s=String(rw[sI]||'').trim();
+        if(!s||s==='None'||s==='') continue;
+        recs.push({p,s:(s.startsWith('@')?'':'@')+s,uid:String(rw[uI]||'').trim(),co:String(cI>=0?rw[cI]:'').trim()});
+      }
+    }
+
+    // 去重
+    const seen=new Set();recs=recs.filter(r=>{const k=r.p+r.s;if(seen.has(k)) return false;seen.add(k);return true;});
+    const total=recs.length;
+    if(!total){toast('未找到有效邮箱记录','err');pw.style.display='none';return;}
+
+    // 域名去重
+    const domains=[...new Set(recs.map(r=>r.s.replace('@','')))];
+    $('infoBanner').style.display='block';
+    $('infoBanner').innerHTML=`📊 共 <b>${total}</b> 条记录，<b>${domains.length}</b> 个唯一域名。正在预检DNS...`;
+    pl.textContent=`${domains.length} 个域名 DNS 预检中...`;
+    pf.style.width='8%';pp.textContent='8%';
+
+    // DNS预检（并发10）
+    const chunks=[];for(let i=0;i<domains.length;i+=10) chunks.push(domains.slice(i,i+10));
+    let dDone=0;
+    for(const ch of chunks){
+      await Promise.all(ch.map(d=>Promise.all([checkMX(d),checkWeb(d)])));
+      dDone+=ch.length;
+      const pct=8+Math.round(12*dDone/domains.length);
+      pf.style.width=pct+'%';pp.textContent=pct+'%';pl.textContent=`DNS预检: ${dDone}/${domains.length}`;
+    }
+
+    // 批量检测（并发3）
+    $('infoBanner').innerHTML=`📊 共 <b>${total}</b> 条记录，<b>${domains.length}</b> 个域名。DNS预检完成，开始逐条检测...`;
+    const results=[],CONCUR=3;let done=0;
+    for(let i=0;i<total;i+=CONCUR){
+      const batch=[];
+      for(let j=i;j<Math.min(i+CONCUR,total);j++){
+        batch.push((async()=>{
+          const rec=recs[j],r=await analyze(rec.p,rec.s);
+          r.uid=rec.uid;r.company=rec.co;results[j]=r;
+          done++;
+          const pct=20+Math.round(80*done/total);
+          pf.style.width=pct+'%';pp.textContent=pct+'%';pl.textContent=`检测中: ${done}/${total}`;
+        })());
+      }
+      await Promise.all(batch);
+    }
+
+    ALL=results.filter(r=>r);
+    const o={极高:0,高:1,中:2,低:3};ALL.sort((a,b)=>(o[a.risk]||9)-(o[b.risk]||9));
+    currentMode='batch';
+    updateStats();renderBatchResults();
+    pw.style.display='none';$('infoBanner').style.display='none';
+    const cr=ALL.filter(r=>r.risk==='极高').length,hi=ALL.filter(r=>r.risk==='高').length;
+    if(cr+hi>0) toast(`✅ 检测完成! 极高风险 ${cr} 条，高风险 ${hi} 条`,cr>0?'err':'info');
+    else toast(`✅ 检测完成! 共 ${total} 条，未发现高风险`,'ok');
+  }catch(e){console.error(e);toast('处理出错: '+e.message,'err');pw.style.display='none';$('infoBanner').style.display='none';}
+}
+
+function renderBatchResults(){
+  const area=$('resultsArea');
+  area.innerHTML=`
+    <div class="batch-filter">
+      <input type="search" id="fSearch" placeholder="搜索邮箱/域名/企业..." oninput="filterBatch()">
+      <select id="fRisk" onchange="filterBatch()">
+        <option value="">全部</option><option value="极高">极高</option><option value="高">高</option><option value="中">中</option><option value="低">低</option>
+      </select>
+      <span class="fcount" id="fCnt">${ALL.length}条</span>
+    </div>
+    <div class="batch-actions">
+      <button class="btn btn-outline-sm" onclick="exportXlsx()" style="flex:1;max-width:160px">📥 导出Excel</button>
+      <button class="btn btn-outline-sm" onclick="clearAll()" style="flex:1;max-width:160px;color:var(--red);border-color:var(--red)">✕ 清空结果</button>
+    </div>
+    <div class="batch-list" id="batchList"></div>`;
+  filterBatch();
+}
+
+function filterBatch(){
+  const s=($('fSearch')?.value||'').toLowerCase(),risk=$('fRisk')?.value||'';
+  let f=ALL;
+  if(risk) f=f.filter(r=>r.risk===risk);
+  if(s) f=f.filter(r=>(r.full_email||'').toLowerCase().includes(s)||(r.domain||'').toLowerCase().includes(s)||(r.known_company||'').includes(s)||(r.company||'').includes(s));
+  const cntEl=$('fCnt');if(cntEl) cntEl.textContent=`${f.length}/${ALL.length}条`;
+  renderBatchCards(f);
+}
+
+function renderBatchCards(rows){
+  const list=$('batchList');if(!list)return;
+  const em={极高:'🔴',高:'🟠',中:'🟡',低:'🟢'},rcMap={极高:'critical',高:'high',中:'medium',低:'safe'};
+  if(!rows.length){list.innerHTML='<div class="empty-state"><div class="empty-icon">📭</div><div class="empty-text">没有匹配的记录</div></div>';return;}
+  list.innerHTML=rows.map((r,i)=>{
+    const rc=rcMap[r.risk]||'safe';
+    return`<div class="batch-item ${rc}" onclick="this.classList.toggle('expanded')">
+      <div class="bi-row">
+        <span style="font-size:11px;color:#bbb;flex-shrink:0">#${i+1}</span>
+        <span class="bi-email">${esc(r.full_email)}</span>
+        <span class="bi-risk ${rc}">${em[r.risk]||''} ${r.risk}</span>
+        <span style="font-size:12px;font-weight:700;flex-shrink:0">${r.risk_score}分</span>
+      </div>
+      <div class="bi-summary">${esc((r.reasons||[]).join('; ').substring(0,60))}</div>
+      <div class="bi-detail">
+        <div class="info-grid" style="margin-bottom:8px">
+          <div class="info-item"><label>企业</label><div class="val">${esc(r.company||'-')}</div></div>
+          <div class="info-item"><label>UID</label><div class="val">${esc(r.uid||'-')}</div></div>
+          <div class="info-item"><label>MX服务</label><div class="val ${r.mx_risk==='高危'?'danger':r.mx_risk==='存疑'?'warning':'success'}">${esc(r.mx_service||'...')}</div></div>
+          <div class="info-item"><label>网站</label><div class="val">${r.has_website?'✅':'❌ 空壳'}</div></div>
+          <div class="info-item"><label>WHOIS</label><div class="val">${esc(r.whois_detail||'-')}</div></div>
+          <div class="info-item"><label>Typo仿冒</label><div class="val ${r.typo_detail?'danger':''}">${r.typo_detail?'⚠ 命中':'-'}</div></div>
+          <div class="info-item"><label>企业匹配</label><div class="val">${esc(r.known_company||'-')}</div></div>
+          <div class="info-item"><label>前缀</label><div class="val">${esc(r.prefix_issues||'无异常')}</div></div>
+        </div>
+        <div class="verdict-bar ${rc}" style="margin-top:0;font-size:12px">${esc(r.verdict)}</div>
+      </div>
+      <div class="bi-toggle">👆 点击展开/收起详情</div>
+    </div>`;
+  }).join('');
+}
+
+function updateStats(){
+  const c={极高:0,高:0,中:0,低:0};ALL.forEach(r=>{c[r.risk]=(c[r.risk]||0)+1});
+  $('nT').textContent=ALL.length;
+  $('nC').textContent=c['极高']||0;
+  $('nH').textContent=c['高']||0;
+  $('nM').textContent=c['中']||0;
+  $('nS').textContent=c['低']||0;
+}
+
+function clearAll(){
+  ALL=[];currentMode='single';
+  $('resultsArea').innerHTML='';
+  $('emailInput').value='';
+  $('infoBanner').style.display='none';
+  updateStats();
+  toast('已清空所有结果');
+}
+
+// 导出Excel（与桌面版一致）
+function exportXlsx(){
+  if(!ALL.length){toast('无数据可导出','err');return;}
+  if(typeof XLSX==='undefined'){toast('XLSX库未加载','err');return;}
+  const d=[['序号','UID','企业名称','邮箱前缀','邮箱域名','完整邮箱','风险等级','风险评分','MX邮件服务','MX详情','是否有网站','网站IP','WHOIS风险','WHOIS详情','TypoSquatting','企业匹配','前缀异常','详细发现','最终结论']];
+  ALL.forEach((r,i)=>d.push([i+1,r.uid||'',r.company||'',r.prefix,r.domain,r.full_email,r.risk,r.risk_score,r.mx_service||'',r.mx_detail||'',r.has_website?'是':'否',r.website_ip||'',r.whois_risk||'',r.whois_detail||'',r.typo_detail||'-',r.known_company||'-',r.prefix_issues||'-',(r.reasons||[]).join('; '),r.verdict||'']));
+  const ws=XLSX.utils.aoa_to_sheet(d),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'检测结果');
+  XLSX.writeFile(wb,'邮箱检测结果_手机版.xlsx');toast('Excel导出成功!','ok');
+}
+
+// 分享功能
+function shareResult(){
+  if(!ALL.length){toast('没有可分享的结果','err');return;}
+  const r=ALL[0];
+  const text=`【企悦会邮箱检测结果】
+邮箱: ${r.full_email}
+风险: ${r.risk} (${r.risk_score}/100分)
+MX: ${r.mx_service}
+网站: ${r.has_website?'有':'空壳域名'}
+结论: ${r.verdict}`;
+  if(navigator.share){
+    navigator.share({title:'邮箱检测结果',text}).catch(()=>{});
+  }else{
+    navigator.clipboard.writeText(text).then(()=>toast('结果已复制到剪贴板','ok')).catch(()=>toast('复制失败','err'));
+  }
+}
+
+// QR码
+function showQR(){
+  const url=window.location.href;
+  $('qrOverlay').style.display='flex';
+  $('qrUrl').textContent=url;
+  $('qrContainer').innerHTML='';
+  if(typeof QRCode!=='undefined'){
+    new QRCode($('qrContainer'),{text:url,width:200,height:200,colorDark:'#0d2247',colorLight:'#ffffff'});
+  }else{
+    // 备用：通过API生成
+    $('qrContainer').innerHTML=`<img src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(url)}" width="200" height="200" style="border-radius:12px" alt="QR Code">`;
+  }
+}
+function closeQR(){$('qrOverlay').style.display='none';}
+function copyUrl(){
+  navigator.clipboard.writeText(window.location.href).then(()=>toast('链接已复制!','ok')).catch(()=>toast('复制失败，请手动复制','err'));
+}
+
+// 工具函数
+function esc(s){if(!s)return'';const d=document.createElement('div');d.textContent=String(s);return d.innerHTML;}
+
+// ============================================================
+// 初始化
+// ============================================================
+$('emailInput').addEventListener('keydown',e=>{if(e.key==='Enter') doSingleCheck();});
+// 注册 Service Worker (PWA)
+if('serviceWorker' in navigator){
+  // 内联 service worker
+  const swCode=`
+const CACHE='email-detector-v4';
+self.addEventListener('install',e=>{self.skipWaiting()});
+self.addEventListener('activate',e=>{e.waitUntil(self.clients.claim())});
+self.addEventListener('fetch',e=>{
+  const u=new URL(e.request.url);
+  if(u.hostname.includes('cloudflare-dns.com')||u.hostname.includes('dns.google')||u.hostname.includes('api.qrserver.com'))return;
+  e.respondWith(caches.match(e.request).then(c=>c||fetch(e.request).then(r=>{const rc=r.clone();caches.open(CACHE).then(c=>c.put(e.request,rc));return r;})));
+});`;
+  const blob=new Blob([swCode],{type:'application/javascript'});
+  const swUrl=URL.createObjectURL(blob);
+  navigator.serviceWorker.register(swUrl).catch(()=>{});
+}
+</script>
+</body>
+</html>
